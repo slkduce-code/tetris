@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <!-- 모바일·데스크톱 화면 크기에 맞춰 레이아웃을 반응형으로 조절 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>브라이트 테트리스 (Lv.1 - Lv.20)</title>
+  <style>
+    /* CSS 변수(:root)로 테마 색상을 한곳에서 관리 */
+    :root {
+      --bg-color: #fff6d6;
+      --panel-bg: rgba(255, 255, 255, 0.86);
+      --text-color: #1f2937;
+      --accent-color: #ff6b6b;
+      --border-color: rgba(31, 41, 55, 0.14);
+    }
+
+    /* 모든 요소의 여백과 박스 크기 계산 방식을 통일 */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Pretendard", "Noto Sans KR", system-ui, -apple-system, sans-serif;
+    }
+
+    /* 화면 중앙 배치 및 배경색 부드러운 전환(transition) 설정 */
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      transition: background-color 1.8s ease;
+      padding: 20px;
+    }
+
+    /* 메인 보드와 우측 정보 패널을 나란히 배치 */
+    .game-wrapper {
+      display: flex;
+      gap: 24px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .board-container {
+      position: relative;
+      background: var(--panel-bg);
+      border: 3px solid var(--border-color);
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12);
+      backdrop-filter: blur(8px);
+    }
+
+    canvas#board {
+      display: block;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    /* 시작·일시정지·게임오버 안내 화면 */
+    .overlay {
+      position: absolute;
+      inset: 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.88);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h1 {
+      font-size: 1.8rem;
+      color: #111827;
+    }
+
+    .overlay p {
+      font-size: 0.95rem;
+      color: #4b5563;
+      line-height: 1.5;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      background: #3b82f6;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
+      transition: transform 0.12s ease, background-color 0.2s ease;
+    }
+
+    button:hover {
+      background: #2563eb;
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button.secondary {
+      background: #f3f4f6;
+      color: #1f2937;
+      box-shadow: none;
+      border: 1px solid var(--border-color);
+    }
+
+    button.secondary:hover {
+      background: #e5e7eb;
+    }
+
+    .side-panel {
+      width: 240px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--panel-bg);
+      border: 2px solid var(--border-color);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.08);
+      backdrop-filter: blur(8px);
+    }
+
+    .card-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #6b7280;
+      margin-bottom: 8px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+
+    .stat-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .stat-label {
+      font-size: 0.9rem;
+      color: #374151;
+      font-weight: 600;
+    }
+
+    .stat-value {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #111827;
+    }
+
+    /* 현재 BGM 상태를 보여주는 배지 스타일 */
+    .music-badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    .music-badge.dynamic {
+      background: #ffe4e6;
+      color: #be123c;
+    }
+
+    canvas#next {
+      display: block;
+      margin: 4px auto 0;
+      background: rgba(255, 255, 255, 0.65);
+      border-radius: 8px;
+    }
+
+    .controls-list {
+      list-style: none;
+      font-size: 0.85rem;
+      color: #374151;
+      line-height: 1.7;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .btn-group button {
+      flex: 1;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-wrapper">
+    <div class="board-container">
+      <!-- 10열 x 20행 보드: 한 칸 30px 기준 300x600 -->
+      <canvas id="board" width="300" height="600"></canvas>
+      <div id="overlay" class="overlay">
+        <h1 id="overlay-title">브라이트 테트리스</h1>
+        <p id="overlay-desc">
+          밝은 배경과 함께 20레벨까지 도전해 보세요!<br />
+          레벨이 오를수록 속도가 3%씩 빨라집니다.
+        </p>
+        <button id="start-btn">게임 시작</button>
+      </div>
+    </div>
+
+    <div class="side-panel">
+      <div class="card">
+        <div class="card-title">현황</div>
+        <div class="stat-row">
+          <span class="stat-label">점수</span>
+          <span id="score" class="stat-value">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">레벨 (최대 20)</span>
+          <span id="level" class="stat-value">1</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">지운 줄</span>
+          <span id="lines" class="stat-value">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">낙하 속도</span>
+          <span id="speed-info" class="stat-value">100%</span>
+        </div>
+        <div id="music-mode" class="music-badge">BGM: 밝은 기본 테마</div>
+        <div class="btn-group">
+          <button id="pause-btn" class="secondary">일시정지</button>
+          <button id="mute-btn" class="secondary">소리 끄기</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">다음 블록</div>
+        <canvas id="next" width="120" height="120"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-title">조작법</div>
+        <ul class="controls-list">
+          <li><strong>← / →</strong> : 좌우 이동</li>
+          <li><strong>↑ / X</strong> : 회전</li>
+          <li><strong>↓</strong> : 소프트 드롭</li>
+          <li><strong>Space</strong> : 하드 드롭</li>
+          <li><strong>P</strong> : 일시정지</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 보드 규격 및 게임 상수 설정
+    // ==========================================
+    const COLS = 10;
+    const ROWS = 20;
+    const BLOCK_SIZE = 30;
+    const MAX_LEVEL = 20;
+    const LINES_PER_LEVEL = 5;     // 5줄 지울 때마다 1레벨 상승
+    const BASE_DROP_INTERVAL = 800; // 레벨 1 기준 낙하 간격(0.8초)
+
+    // DOM 요소 참조 가져오기
+    const canvas = document.getElementById("board");
+    const ctx = canvas.getContext("2d");
+    const nextCanvas = document.getElementById("next");
+    const nextCtx = nextCanvas.getContext("2d");
+
+    const scoreEl = document.getElementById("score");
+    const levelEl = document.getElementById("level");
+    const linesEl = document.getElementById("lines");
+    const speedInfoEl = document.getElementById("speed-info");
+    const musicModeEl = document.getElementById("music-mode");
+    const overlayEl = document.getElementById("overlay");
+    const overlayTitleEl = document.getElementById("overlay-title");
+    const overlayDescEl = document.getElementById("overlay-desc");
+    const startBtn = document.getElementById("start-btn");
+    const pauseBtn = document.getElementById("pause-btn");
+    const muteBtn = document.getElementById("mute-btn");
+
+    // 7가지 테트로미노(I, J, L, O, S, T, Z)의 2차원 배열 모양과 색상 정의
+    const SHAPES = [
+      { matrix: [[1, 1, 1, 1]], color: "#00B4D8", border: "#0077B6" },
+      { matrix: [[1, 0, 0], [1, 1, 1]], color: "#4D96FF", border: "#2563EB" },
+      { matrix: [[0, 0, 1], [1, 1, 1]], color: "#FF9F1C", border: "#D97706" },
+      { matrix: [[1, 1], [1, 1]], color: "#FFD166", border: "#EAB308" },
+      { matrix: [[0, 1, 1], [1, 1, 0]], color: "#06D6A0", border: "#059669" },
+      { matrix: [[0, 1, 0], [1, 1, 1]], color: "#C77DFF", border: "#9333EA" },
+      { matrix: [[1, 1, 0], [0, 1, 1]], color: "#FF5D8F", border: "#E11D48" }
+    ];
+
+    // 눈이 피로하지 않은 밝은 배경색 목록
+    const BRIGHT_BACKGROUNDS = [
+      "#FFF6D6",
+      "#E0F7FA",
+      "#FCE7F3",
+      "#EEF2FF",
+      "#ECFDF5",
+      "#FFF1E6",
+      "#F0F9FF",
+      "#FEF9C3"
+    ];
+
+    let bgTimer = null;
+    let lastBgColor = BRIGHT_BACKGROUNDS[0];
+
+    // 이전과 다른 밝은 배경색을 무작위로 선택해 body에 적용
+    function setRandomBrightBackground() {
+      const candidates = BRIGHT_BACKGROUNDS.filter((c) => c !== lastBgColor);
+      const nextColor = candidates[Math.floor(Math.random() * candidates.length)];
+      lastBgColor = nextColor;
+      document.body.style.backgroundColor = nextColor;
+    }
+
+    // 6초(6000ms) 주기로 배경색을 자동 변경
+    function startBackgroundCycle() {
+      stopBackgroundCycle();
+      setRandomBrightBackground();
+      bgTimer = setInterval(setRandomBrightBackground, 6000);
+    }
+
+    function stopBackgroundCycle() {
+      if (bgTimer) {
+        clearInterval(bgTimer);
+        bgTimer = null;
+      }
+    }
+
+    // ==========================================
+    // 2. Web Audio API 기반 사운드 & BGM 엔진
+    // ==========================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;         // AudioContext 인스턴스
+        this.muted = false;      // 음소거 여부
+        this.isPlaying = false;  // 현재 게임 진행 중인지 여부
+        this.mode = "bright";    // "bright"(기본 밝은 음악) | "dynamic"(레벨업 다이나믹 음악)
+        this.stepIndex = 0;      // 현재 연주 중인 음표 위치
+        this.loopTimer = null;   // BGM 반복 타이머
+        this.burstTimer = null;  // 줄 삭제 후 다이나믹 버스트 타이머
+        this.burstActive = false;// 줄 삭제 직후 다이나믹 리듬 활성화 여부
+      }
+
+      // 브라우저 정책상 사용자 상호작용 이후 AudioContext를 생성/재개
+      ensureContext() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        muteBtn.textContent = this.muted ? "소리 켜기" : "소리 끄기";
+        if (this.muted) {
+          this.stopLoop();
+        } else if (this.isPlaying) {
+          this.startLoop();
+        }
+      }
+
+      // 지정한 주파수(freq)와 길이(duration), 파형(type)으로 단음을 생성
+      playTone(freq, duration, type = "triangle", gainPeak = 0.08, delay = 0) {
+        if (this.muted) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        // 클릭 노이즈를 줄이기 위해 볼륨을 빠르게 올렸다가 부드럽게 감쇠
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      // 줄을 지울 때: 상승 팡파레 + 1.6초간 다이나믹 리듬 버스트
+      playLineClearDynamic(linesCleared) {
+        if (this.muted) return;
+        this.ensureContext();
+
+        const fanfare = [523.25, 659.25, 783.99, 1046.5];
+        fanfare.forEach((f, idx) => {
+          this.playTone(f, 0.14, "triangle", 0.12, idx * 0.055);
+        });
+
+        this.burstActive = true;
+        if (this.burstTimer) clearTimeout(this.burstTimer);
+        this.burstTimer = setTimeout(() => {
+          this.burstActive = false;
+          updateMusicBadge();
+        }, 1600);
+      }
+
+      // 레벨 업 시: 다이나믹 BGM 모드로 전환 및 상승 효과음 재생
+      playLevelUpDynamic() {
+        this.mode = "dynamic";
+        updateMusicBadge();
+
+        if (this.muted) return;
+        this.ensureContext();
+        const levelNotes = [440, 554.37, 659.25, 880, 1108.73];
+        levelNotes.forEach((f, i) => {
+          this.playTone(f, 0.16, "sawtooth", 0.075, i * 0.06);
+        });
+
+        this.startLoop();
+      }
+
+      // 새 게임 시작 시 밝은 기본 BGM으로 초기화
+      resetToBrightTheme() {
+        this.mode = "bright";
+        this.burstActive = false;
+        updateMusicBadge();
+        if (this.isPlaying && !this.muted) {
+          this.startLoop();
+        }
+      }
+
+      // 현재 모드(bright / dynamic)에 맞춰 BGM 루프 실행
+      startLoop() {
+        this.stopLoop();
+        if (this.muted || !this.isPlaying) return;
+
+        const brightMelody = [
+          523.25, 659.25, 783.99, 659.25,
+          587.33, 783.99, 880.00, 783.99,
+          523.25, 659.25, 783.99, 1046.50,
+          987.77, 880.00, 783.99, 659.25
+        ];
+
+        const dynamicMelody = [
+          659.25, 783.99, 987.77, 1174.66,
+          1046.50, 987.77, 783.99, 880.00,
+          659.25, 880.00, 1046.50, 1318.51,
+          1174.66, 1046.50, 880.00, 783.99
+        ];
+
+        const dynamicBass = [
+          164.81, 164.81, 220.00, 246.94,
+          196.00, 196.00, 261.63, 293.66
+        ];
+
+        this.stepIndex = 0;
+        const intervalMs = this.mode === "dynamic" ? 165 : 230;
+
+        this.loopTimer = setInterval(() => {
+          if (this.muted || !this.isPlaying) return;
+
+          if (this.mode === "dynamic") {
+            const note = dynamicMelody[this.stepIndex % dynamicMelody.length];
+            const bass = dynamicBass[this.stepIndex % dynamicBass.length];
+            this.playTone(note, 0.13, "square", 0.038, 0);
+            if (this.stepIndex % 2 === 0) {
+              this.playTone(bass, 0.16, "triangle", 0.065, 0);
+            }
+          } else {
+            const note = brightMelody[this.stepIndex % brightMelody.length];
+            this.playTone(note, 0.19, "sine", 0.065, 0);
+
+            if (this.burstActive) {
+              this.playTone(note * 1.5, 0.1, "triangle", 0.045, 0.04);
+            }
+          }
+
+          this.stepIndex++;
+        }, intervalMs);
+      }
+
+      stopLoop() {
+        if (this.loopTimer) {
+          clearInterval(this.loopTimer);
+          this.loopTimer = null;
+        }
+      }
+
+      setPlayingState(playing) {
+        this.isPlaying = playing;
+        if (playing && !this.muted) {
+          this.startLoop();
+        } else {
+          this.stopLoop();
+        }
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    function updateMusicBadge() {
+      if (sound.mode === "dynamic") {
+        musicModeEl.textContent = "BGM: 레벨업 다이나믹 테마";
+        musicModeEl.classList.add("dynamic");
+      } else {
+        musicModeEl.textContent = sound.burstActive
+          ? "BGM: 줄 삭제 다이나믹 부스트!"
+          : "BGM: 밝은 기본 테마";
+        musicModeEl.classList.remove("dynamic");
+      }
+    }
+
+    // ==========================================
+    // 3. 테트리스 핵심 게임 로직
+    // ==========================================
+    let grid = createEmptyGrid();
+    let currentPiece = null;
+    let nextPiece = null;
+    let score = 0;
+    let level = 1;
+    let linesClearedTotal = 0;
+    let dropCounter = 0;
+    let lastTime = 0;
+    let isGameOver = false;
+    let isPaused = false;
+    let hasStarted = false;
+    let animFrameId = null;
+
+    // 20행 x 10열 빈 보드 배열 생성
+    function createEmptyGrid() {
+      return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    }
+
+    // 무작위 블록 생성 후 보드 상단 중앙에 배치
+    function randomPiece() {
+      const template = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+      const matrix = template.matrix.map((row) => [...row]);
+      return {
+        matrix,
+        color: template.color,
+        border: template.border,
+        x: Math.floor((COLS - matrix[0].length) / 2),
+        y: 0
+      };
+    }
+
+    // 레벨 1~20 기준 레벨당 3%씩 빨라지는 낙하 간격(ms)
+    function getDropInterval(currentLevel) {
+      const clampedLevel = Math.min(Math.max(currentLevel, 1), MAX_LEVEL);
+      return BASE_DROP_INTERVAL * Math.pow(0.97, clampedLevel - 1);
+    }
+
+    // UI에 표시할 속도 배율(%) 계산
+    function getSpeedMultiplierPercent(currentLevel) {
+      const clampedLevel = Math.min(Math.max(currentLevel, 1), MAX_LEVEL);
+      return Math.round((1 / Math.pow(0.97, clampedLevel - 1)) * 100);
+    }
+
+    function updateStatsUI() {
+      scoreEl.textContent = score.toLocaleString();
+      levelEl.textContent = `${level} / ${MAX_LEVEL}`;
+      linesEl.textContent = linesClearedTotal.toString();
+      speedInfoEl.textContent = `${getSpeedMultiplierPercent(level)}%`;
+      updateMusicBadge();
+    }
+
+    // 블록이 벽, 바닥, 또는 이미 쌓인 블록과 부딪히는지 검사
+    function collide(boardGrid, piece, offsetX = 0, offsetY = 0, testMatrix = piece.matrix) {
+      for (let r = 0; r < testMatrix.length; r++) {
+        for (let c = 0; c < testMatrix[r].length; c++) {
+          if (!testMatrix[r][c]) continue;
+          const newX = piece.x + c + offsetX;
+          const newY = piece.y + r + offsetY;
+
+          if (newX < 0 || newX >= COLS || newY >= ROWS) {
+            return true;
+          }
+          if (newY >= 0 && boardGrid[newY][newX]) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    // 2차원 배열을 시계 방향으로 90도 회전
+    function rotateMatrix(matrix) {
+      const rows = matrix.length;
+      const cols = matrix[0].length;
+      const rotated = Array.from({ length: cols }, () => Array(rows).fill(0));
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          rotated[c][rows - 1 - r] = matrix[r][c];
+        }
+      }
+      return rotated;
+    }
+
+    // 회전 시 벽에 걸리면 좌우로 살짝 밀어주는(월킥) 회전 처리
+    function rotatePiece() {
+      if (!currentPiece || isPaused || isGameOver) return;
+      const rotated = rotateMatrix(currentPiece.matrix);
+      const kicks = [0, -1, 1, -2, 2];
+      for (const offset of kicks) {
+        if (!collide(grid, currentPiece, offset, 0, rotated)) {
+          currentPiece.matrix = rotated;
+          currentPiece.x += offset;
+          sound.playTone(580, 0.05, "sine", 0.04);
+          return;
+        }
+      }
+    }
+
+    // 바닥이나 다른 블록에 닿은 블록을 고정 보드(grid)에 병합
+    function mergePiece() {
+      for (let r = 0; r < currentPiece.matrix.length; r++) {
+        for (let c = 0; c < currentPiece.matrix[r].length; c++) {
+          if (currentPiece.matrix[r][c]) {
+            const boardY = currentPiece.y + r;
+            const boardX = currentPiece.x + c;
+            if (boardY >= 0 && boardY < ROWS && boardX >= 0 && boardX < COLS) {
+              grid[boardY][boardX] = {
+                color: currentPiece.color,
+                border: currentPiece.border
+              };
+            }
+          }
+        }
+      }
+    }
+
+    // 가득 찬 줄을 제거하고 점수, 레벨, 사운드를 갱신
+    function clearLines() {
+      let clearedThisTurn = 0;
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (grid[r].every((cell) => cell !== null)) {
+          grid.splice(r, 1);
+          grid.unshift(Array(COLS).fill(null));
+          clearedThisTurn++;
+          r++;
+        }
+      }
+
+      if (clearedThisTurn > 0) {
+        const linePoints = [0, 100, 300, 500, 800];
+        score += (linePoints[clearedThisTurn] || clearedThisTurn * 200) * level;
+        linesClearedTotal += clearedThisTurn;
+
+        sound.playLineClearDynamic(clearedThisTurn);
+
+        const computedLevel = Math.min(
+          MAX_LEVEL,
+          Math.floor(linesClearedTotal / LINES_PER_LEVEL) + 1
+        );
+
+        if (computedLevel > level) {
+          level = computedLevel;
+          sound.playLevelUpDynamic();
+        } else if (sound.mode === "bright") {
+          updateMusicBadge();
+        }
+
+        updateStatsUI();
+      }
+    }
+
+    // 다음 블록을 현재 블록으로 가져오고, 생성 즉시 충돌하면 게임 오버 처리
+    function spawnNextPiece() {
+      currentPiece = nextPiece || randomPiece();
+      nextPiece = randomPiece();
+      currentPiece.x = Math.floor((COLS - currentPiece.matrix[0].length) / 2);
+      currentPiece.y = 0;
+
+      if (collide(grid, currentPiece, 0, 0)) {
+        isGameOver = true;
+        sound.setPlayingState(false);
+        stopBackgroundCycle();
+        overlayTitleEl.textContent = "게임 오버!";
+        overlayDescEl.innerHTML = `최종 점수: <strong>${score.toLocaleString()}</strong>점 · 도달 레벨: <strong>Lv.${level}</strong><br />다시 도전해 보세요!`;
+        startBtn.textContent = "다시 시작";
+        overlayEl.classList.remove("hidden");
+      }
+    }
+
+    // 블록을 한 칸 아래로 이동하거나 고정
+    function stepDown() {
+      if (!currentPiece || isPaused || isGameOver) return;
+      if (!collide(grid, currentPiece, 0, 1)) {
+        currentPiece.y++;
+      } else {
+        mergePiece();
+        clearLines();
+        spawnNextPiece();
+      }
+      dropCounter = 0;
+    }
+
+    // 스페이스바 입력 시 끝까지 즉시 낙하
+    function hardDrop() {
+      if (!currentPiece || isPaused || isGameOver) return;
+      let droppedRows = 0;
+      while (!collide(grid, currentPiece, 0, 1)) {
+        currentPiece.y++;
+        droppedRows++;
+      }
+      score += droppedRows * 2;
+      sound.playTone(320, 0.07, "triangle", 0.06);
+      mergePiece();
+      clearLines();
+      spawnNextPiece();
+      updateStatsUI();
+      dropCounter = 0;
+    }
+
+    function moveHorizontal(dir) {
+      if (!currentPiece || isPaused || isGameOver) return;
+      if (!collide(grid, currentPiece, dir, 0)) {
+        currentPiece.x += dir;
+        sound.playTone(440, 0.035, "sine", 0.03);
+      }
+    }
+
+    // ==========================================
+    // 4. Canvas 렌더링
+    // ==========================================
+    function drawCell(context, x, y, size, color, border) {
+      const px = x * size;
+      const py = y * size;
+      context.fillStyle = color;
+      context.fillRect(px + 1, py + 1, size - 2, size - 2);
+
+      // 상단 하이라이트로 밝고 입체적인 느낌 표현
+      context.fillStyle = "rgba(255, 255, 255, 0.35)";
+      context.fillRect(px + 2, py + 2, size - 4, size * 0.25);
+
+      context.strokeStyle = border;
+      context.lineWidth = 1.5;
+      context.strokeRect(px + 1.5, py + 1.5, size - 3, size - 3);
+    }
+
+    function drawBoard() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "rgba(31, 41, 55, 0.06)";
+      ctx.lineWidth = 1;
+      for (let r = 0; r <= ROWS; r++) {
+        ctx.beginPath();
+        ctx.moveTo(0, r * BLOCK_SIZE);
+        ctx.lineTo(COLS * BLOCK_SIZE, r * BLOCK_SIZE);
+        ctx.stroke();
+      }
+      for (let c = 0; c <= COLS; c++) {
+        ctx.beginPath();
+        ctx.moveTo(c * BLOCK_SIZE, 0);
+        ctx.lineTo(c * BLOCK_SIZE, ROWS * BLOCK_SIZE);
+        ctx.stroke();
+      }
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = grid[r][c];
+          if (cell) {
+            drawCell(ctx, c, r, BLOCK_SIZE, cell.color, cell.border);
+          }
+        }
+      }
+
+      if (currentPiece) {
+        for (let r = 0; r < currentPiece.matrix.length; r++) {
+          for (let c = 0; c < currentPiece.matrix[r].length; c++) {
+            if (currentPiece.matrix[r][c]) {
+              drawCell(
+                ctx,
+                currentPiece.x + c,
+                currentPiece.y + r,
+                BLOCK_SIZE,
+                currentPiece.color,
+                currentPiece.border
+              );
+            }
+          }
+        }
+      }
+    }
+
+    function drawNextPiece() {
+      nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+      if (!nextPiece) return;
+
+      const previewSize = 24;
+      const m = nextPiece.matrix;
+      const offsetX = Math.floor((nextCanvas.width - m[0].length * previewSize) / 2);
+      const offsetY = Math.floor((nextCanvas.height - m.length * previewSize) / 2);
+
+      for (let r = 0; r < m.length; r++) {
+        for (let c = 0; c < m[r].length; c++) {
+          if (m[r][c]) {
+            const px = offsetX + c * previewSize;
+            const py = offsetY + r * previewSize;
+            nextCtx.fillStyle = nextPiece.color;
+            nextCtx.fillRect(px + 1, py + 1, previewSize - 2, previewSize - 2);
+            nextCtx.strokeStyle = nextPiece.border;
+            nextCtx.lineWidth = 1.5;
+            nextCtx.strokeRect(px + 1.5, py + 1.5, previewSize - 3, previewSize - 3);
+          }
+        }
+      }
+    }
+
+    // 매 프레임 경과 시간을 계산해 자동 낙하 및 화면 갱신을 수행
+    function update(time = 0) {
+      const deltaTime = time - lastTime;
+      lastTime = time;
+
+      if (hasStarted && !isPaused && !isGameOver) {
+        dropCounter += deltaTime;
+        const currentInterval = getDropInterval(level);
+        if (dropCounter >= currentInterval) {
+          stepDown();
+        }
+      }
+
+      drawBoard();
+      drawNextPiece();
+      animFrameId = requestAnimationFrame(update);
+    }
+
+    // ==========================================
+    // 5. 게임 제어 및 키보드·버튼 이벤트
+    // ==========================================
+    function startGame() {
+      grid = createEmptyGrid();
+      score = 0;
+      level = 1;
+      linesClearedTotal = 0;
+      dropCounter = 0;
+      isGameOver = false;
+      isPaused = false;
+      hasStarted = true;
+      pauseBtn.textContent = "일시정지";
+
+      nextPiece = randomPiece();
+      spawnNextPiece();
+      updateStatsUI();
+
+      overlayEl.classList.add("hidden");
+      sound.resetToBrightTheme();
+      sound.setPlayingState(true);
+      startBackgroundCycle();
+
+      if (!animFrameId) {
+        lastTime = performance.now();
+        animFrameId = requestAnimationFrame(update);
+      }
+    }
+
+    function togglePause() {
+      if (!hasStarted || isGameOver) return;
+      isPaused = !isPaused;
+      pauseBtn.textContent = isPaused ? "재개" : "일시정지";
+
+      if (isPaused) {
+        sound.setPlayingState(false);
+        stopBackgroundCycle();
+        overlayTitleEl.textContent = "일시정지";
+        overlayDescEl.textContent = "계속하려면 재개 버튼 또는 P 키를 누르세요.";
+        startBtn.textContent = "계속하기";
+        overlayEl.classList.remove("hidden");
+      } else {
+        overlayEl.classList.add("hidden");
+        sound.setPlayingState(true);
+        startBackgroundCycle();
+        lastTime = performance.now();
+      }
+    }
+
+    startBtn.addEventListener("click", () => {
+      if (isPaused && hasStarted && !isGameOver) {
+        togglePause();
+      } else {
+        startGame();
+      }
+    });
+
+    pauseBtn.addEventListener("click", togglePause);
+    muteBtn.addEventListener("click", () => sound.toggleMute());
+
+    document.addEventListener("keydown", (e) => {
+      // 방향키나 스페이스바로 브라우저 스크롤이 움직이는 현상 방지
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space", " "].includes(e.key)) {
+        e.preventDefault();
+      }
+
+      if (e.key === "p" || e.key === "P") {
+        togglePause();
+        return;
+      }
+
+      if (!hasStarted || isPaused || isGameOver) return;
+
+      switch (e.key) {
+        case "ArrowLeft":
+          moveHorizontal(-1);
+          break;
+        case "ArrowRight":
+          moveHorizontal(1);
+          break;
+        case "ArrowUp":
+        case "x":
+        case "X":
+          rotatePiece();
+          break;
+        case "ArrowDown":
+          stepDown();
+          score += 1;
+          updateStatsUI();
+          break;
+        case " ":
+          hardDrop();
+          break;
+      }
+    });
+
+    // 초기 대기 화면 그리기
+    drawBoard();
+    drawNextPiece();
+    updateStatsUI();
+  </script>
+</body>
+</html>
